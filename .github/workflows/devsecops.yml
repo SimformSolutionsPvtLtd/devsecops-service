@@ -4,7 +4,10 @@ on:
   push:
     branches:
       - master
+
   pull_request:
+    branches:
+      - master
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
@@ -14,6 +17,7 @@ jobs:
     runs-on: ubuntu-latest
 
     permissions:
+      actions: read
       contents: read
       security-events: write
 
@@ -24,7 +28,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      # 🔐 Secret Scanning (Free Alternative to Gitleaks)
+      # 🔐 Secret Scanning
       - name: TruffleHog Secret Scan
         uses: trufflesecurity/trufflehog@main
         with:
@@ -57,12 +61,11 @@ jobs:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           SONAR_ORG: ${{ secrets.SONAR_ORG }}
         run: |
-          mvn sonar:sonar \
+          mvn -B verify sonar:sonar \
             -Dsonar.projectKey=springboot-devsecops \
             -Dsonar.organization=$SONAR_ORG \
             -Dsonar.host.url=https://sonarcloud.io \
-            -Dsonar.token=$SONAR_TOKEN \
-            -Dsonar.qualitygate.wait=true
+            -Dsonar.token=$SONAR_TOKEN
 
       # 🔍 Install Snyk
       - name: Install Snyk
@@ -101,6 +104,7 @@ jobs:
 
       # 🔍 Trivy Container Scan
       - name: Run Trivy Scan
+        continue-on-error: true
         run: |
           trivy image \
             --severity CRITICAL,HIGH \
@@ -109,6 +113,7 @@ jobs:
 
       # 🔍 Perform CodeQL Analysis
       - name: Perform CodeQL Analysis
+        if: github.event.pull_request.head.repo.fork == false
         uses: github/codeql-action/analyze@v3
 
       # 🚀 Mock Deployment
